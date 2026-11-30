@@ -1,6 +1,6 @@
 # Keychron Spotify Visualizer
 
-Sync a wired Keychron Q1's backlight with Spotify on macOS. Cover art sets the color. Beat mode varies the whole keyboard's brightness with Spotify's bass.
+Sync a wired Keychron Q1's backlight with Spotify on macOS. Spotify's backdrop sets the resting color. On bass hits, beat mode brightens the keys and blends toward Spotify's second backdrop shade. The default hue shift is limited to about 14 degrees. The light then fades back to the resting color.
 
 ## Requirements
 
@@ -14,11 +14,44 @@ Sync a wired Keychron Q1's backlight with Spotify on macOS. Cover art sets the c
 ./install.sh
 ```
 
-Allow the macOS prompts for Spotify automation and audio capture if they appear. The artwork sync starts at login and checks for new cover art roughly every four seconds. Desaturated covers map to white. Pausing Spotify leaves the last color in place.
+Allow the macOS prompts for Spotify automation and audio capture if they appear. The artwork sync starts at login and checks for a new track roughly every four seconds. It reads both backdrop shades from Spotify's public embed, uses the main shade by default, picks the hue closest to a prominent cover-art color when the shades differ substantially, and boosts muted colors so they show on the keyboard. When only one shade is usable, beat mode pulses that shade. If the backdrop is neutral or unavailable, it picks a cover-art accent, with blue as the final fallback. Pausing Spotify leaves the last color in place.
 
-Double-click **Toggle Keychron Beat.command** to start or stop beat mode. Start Spotify playback first. Beat mode runs on demand and may need restarting after Spotify restarts. It returns brightness to maximum on a normal stop.
+Double-click **Toggle Keychron Beat.command** to start or stop beat mode. Start Spotify playback first. Beat mode runs on demand and may need restarting after Spotify restarts. A normal stop restores the resting color and the configured stop brightness.
 
-Spotify is read locally using AppleScript. The sync fetches art from Spotify's CDN and samples it on the Mac. Beat mode captures only Spotify audio using a private Core Audio tap, with audio analysis in memory. VIA writes are sent to the keyboard over USB without a save-to-flash command.
+Spotify is read locally using AppleScript. The sync reads the backdrop color from the public Spotify embed for the current track. When needed, it fetches cover art from Spotify's CDN and samples it on the Mac. Beat mode captures only Spotify audio using a private Core Audio tap, with audio analysis in memory. VIA writes are sent to the keyboard over USB without a save-to-flash command.
+
+## Configure the lights
+
+Edit `~/Library/Application Support/Spotify Keychron/config.json`. The installer creates it on first use and preserves edits on reinstall. [config.example.json](config.example.json) contains the current defaults. You can also use a partial JSON object. Missing settings inherit defaults.
+
+For example, this gives the keys a brighter resting glow, gentler peaks, and a narrower color swing.
+
+```json
+{
+  "restingBrightness": 165,
+  "peakBrightness": 215,
+  "minimumHitStrength": 0.08,
+  "maximumHueShiftDegrees": 8
+}
+```
+
+Run `./install.sh` to validate and apply changes. This also restarts beat mode if it was running. For terminal experiments, set `KEYCHRON_CONFIG` to a different JSON file and pass `--check-config` to either executable to validate it without accessing Spotify or the keyboard.
+
+| Settings | Effect |
+| --- | --- |
+| `colorSource` | Use `spotify` for the track backdrop, `artwork` for a cover-art accent, or `fixed` for a single color while Spotify plays. |
+| `fallbackColor` | Object with `hue` and `saturation`, each 0–255. Used for fixed mode and missing or neutral artwork. |
+| `maximumHueShiftDegrees`, `matchArtwork` | Limit the bass color swing (0–180°) and choose whether artwork breaks ties between distant backdrop hues. |
+| `minimumSaturation`, `neutralSaturationThreshold` | Boost usable shades to a saturation of at least 0–255. The threshold (0–1) filters near-gray Spotify backdrop shades before boosting. |
+| `artworkPollSeconds` | Seconds between playback checks (0.5–120). |
+| `restingBrightness`, `peakBrightness`, `stopBrightness` | Brightness values from 0–255. Resting must be at or below peak. Equal resting and peak values allow color-only pulses. |
+| `bassCutoffHz`, `noiseFloor` | Low-pass cutoff (20–500 Hz) and minimum bass signal (0–1) for triggering hits. |
+| `onsetRatio`, `prominenceRatio` | Required rise against recent bass and its longer-term average (1–5). Higher thresholds trigger fewer hits. |
+| `hitSpacingMs`, `hitHoldMs` | Minimum spacing between hits (30–2000 ms) and initial accent hold (0 through the spacing). Timing resolves to the nearest 33 Hz update. |
+| `minimumHitStrength`, `strengthMemorySeconds` | Weakest accepted accent (0–1) and half-life of the recent peak used for scaling (0.2–120 seconds). |
+| `attack`, `release`, `decay` | Attack and release set the fraction of the distance to the target covered per tick (0.01–1). Decay is the fraction of accent retained per tick (0–0.999). |
+| `maxRisePerTick`, `maxFallPerTick` | Limit the brightness change per tick to 1–255 units. Smaller steps soften the pulse. |
+| `keyboardVendorID`, `keyboardProductID` | USB IDs as decimal integers (0–65535). Both helpers use the selected device. Other boards must support the same VIA v10 RGB commands and HID report format. |
 
 ## Run in a terminal
 

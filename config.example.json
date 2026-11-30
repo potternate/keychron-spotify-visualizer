@@ -1,0 +1,30 @@
+{
+  "artworkPollSeconds" : 4,
+  "attack" : 0.64,
+  "bassCutoffHz" : 130,
+  "colorSource" : "spotify",
+  "decay" : 0.84,
+  "fallbackColor" : {
+    "hue" : 151,
+    "saturation" : 162
+  },
+  "hitHoldMs" : 61,
+  "hitSpacingMs" : 242,
+  "keyboardProductID" : 263,
+  "keyboardVendorID" : 13364,
+  "matchArtwork" : true,
+  "maxFallPerTick" : 13,
+  "maxRisePerTick" : 23,
+  "maximumHueShiftDegrees" : 14.0625,
+  "minimumHitStrength" : 0.1,
+  "minimumSaturation" : 112,
+  "neutralSaturationThreshold" : 0.075,
+  "noiseFloor" : 0.005,
+  "onsetRatio" : 1.23,
+  "peakBrightness" : 248,
+  "prominenceRatio" : 1.14,
+  "release" : 0.24,
+  "restingBrightness" : 140,
+  "stopBrightness" : 255,
+  "strengthMemorySeconds" : 5.24
+}
