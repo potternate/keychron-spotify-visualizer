@@ -30,6 +30,11 @@ func spotifyBackground(_ data: Data) -> TrackPalette? {
     let base = backdropColor(identity["backgroundBase"])
     let tinted = backdropColor(identity["backgroundTintedBase"])
     if let base, let tinted {
+        // The more saturated tint preserves the same hue on the keyboard LEDs.
+        if settings.maximumHueShiftDegrees == 0, base.hueOffset(to: tinted) == 0,
+           tinted.saturation > base.saturation {
+            return TrackPalette(resting: tinted)
+        }
         return TrackPalette(resting: base, accent: tinted)
     }
     return (base ?? tinted).map { TrackPalette(resting: $0) }

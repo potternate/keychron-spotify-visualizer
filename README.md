@@ -1,6 +1,6 @@
 # Keychron Spotify Visualizer
 
-Sync a wired Keychron Q1's backlight with Spotify on macOS. Spotify's backdrop sets the resting color. On bass hits, beat mode brightens the keys and blends toward Spotify's second backdrop shade. The default hue shift is limited to about 14 degrees. The light then fades back to the resting color.
+Sync a wired Keychron Q1's backlight with Spotify on macOS. Spotify's backdrop sets the resting color. By default, bass hits change brightness while the track color stays fixed. Set a positive hue limit to blend toward Spotify’s second backdrop shade on bass hits. The light then fades back to the resting color.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ Sync a wired Keychron Q1's backlight with Spotify on macOS. Spotify's backdrop s
 ./install.sh
 ```
 
-Allow the macOS prompts for Spotify automation and audio capture if they appear. The artwork sync starts at login and checks for a new track roughly every four seconds. It reads both backdrop shades from Spotify's public embed, uses the main shade by default, picks the hue closest to a prominent cover-art color when the shades differ substantially, and boosts muted colors so they show on the keyboard. When only one shade is usable, beat mode pulses that shade. If the backdrop is neutral or unavailable, it picks a cover-art accent, with blue as the final fallback. Pausing Spotify leaves the last color in place.
+Allow the macOS prompts for Spotify automation and audio capture if they appear. The artwork sync starts at login and checks for a new track roughly every four seconds. It reads both backdrop shades from Spotify's public embed, uses the main shade by default, picks the hue closest to a prominent cover-art color when the shades differ substantially, and boosts muted colors so they show on the keyboard. With a fixed track color, it uses the more saturated Spotify shade when both shades share the same hue. When only one shade is usable, beat mode pulses that shade. If the backdrop is neutral or unavailable, it picks a cover-art accent, with blue as the final fallback. Pausing Spotify leaves the last color in place.
 
 Double-click **Toggle Keychron Beat.command** to start or stop beat mode. Start Spotify playback first. Beat mode runs on demand and may need restarting after Spotify restarts. A normal stop restores the resting color and the configured stop brightness.
 

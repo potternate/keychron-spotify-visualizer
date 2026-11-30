@@ -15,7 +15,7 @@
   "matchArtwork" : true,
   "maxFallPerTick" : 13,
   "maxRisePerTick" : 23,
-  "maximumHueShiftDegrees" : 14.0625,
+  "maximumHueShiftDegrees" : 0,
   "minimumHitStrength" : 0.1,
   "minimumSaturation" : 112,
   "neutralSaturationThreshold" : 0.075,

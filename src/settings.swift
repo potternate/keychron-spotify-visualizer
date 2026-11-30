@@ -12,7 +12,7 @@ struct Settings: Codable {
     var fallbackColor = Color(hue: 151, saturation: 162)
     var minimumSaturation: UInt8 = 112
     var neutralSaturationThreshold = 0.075
-    var maximumHueShiftDegrees = 14.0625
+    var maximumHueShiftDegrees = 0.0
     var artworkPollSeconds = 4.0
     var matchArtwork = true
 

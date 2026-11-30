@@ -35,7 +35,7 @@ struct TrackPalette: Codable, Equatable {
 
     static let maxHueShift = Int((settings.maximumHueShiftDegrees * 256 / 360).rounded())
 
-    var hasDistantShades: Bool { abs(resting.hueOffset(to: accent)) > Self.maxHueShift }
+    var hasDistantShades: Bool { abs(resting.hueOffset(to: accent)) > 10 }
 
     func matchingArtwork(_ art: Color) -> TrackPalette {
         if abs(art.hueOffset(to: accent)) < abs(art.hueOffset(to: resting)) {
@@ -45,6 +45,7 @@ struct TrackPalette: Codable, Equatable {
     }
 
     func color(at strength: Float) -> Color {
+        guard settings.maximumHueShiftDegrees > 0 else { return resting }
         let delta = resting.hueOffset(to: accent)
         let fraction = min(1, Float(Self.maxHueShift) / Float(max(1, abs(delta))))
         let amount = min(1, max(0, strength)) * fraction
