@@ -4,8 +4,6 @@ import Foundation
 import IOKit.hid
 
 @_silgen_name("is_spotify_process") func isSpotify(_ pid: pid_t) -> Int32
-@_silgen_name("open_keychron") func openKeychron(_ vendor: UInt16, _ product: UInt16) -> IOHIDDevice?
-@_silgen_name("keychron_brightness") func brightness(_ device: IOHIDDevice, _ value: UInt8) -> Int32
 
 @_silgen_name("keychron_color") func setColor(_ device: IOHIDDevice, _ hue: UInt8, _ saturation: UInt8) -> Int32
 
@@ -51,6 +49,11 @@ final class Pulse {
     private var lowPass: Float = 0
     private var bass: Float = 0
     private var bassEnergy: Float = 0
+    private var transientLowPass: Float = 0
+    private var transientSecondLowPass: Float = 0
+    private var transientEnergy: Float = 0
+    private var recentTransient: Float = 0.01
+    private var bassBed: Float = 0
     private var energy: Float = 0
     private var samples = 0
     private var floor: Float = 0.01
@@ -66,31 +69,43 @@ final class Pulse {
     private(set) var writes = 0
     private(set) var hits = 0
 
-    func update(low: Float, full: Float) -> (UInt8, Float)? {
+    func update(low: Float, full: Float, transient: Float = 0) -> (UInt8, Float)? {
         peak = max(peak, full)
-        let rising = low > recentBass * settings.onsetRatio
+        // A kick has a short upper-frequency attack as well as a rise in bass.
+        let transientRise = max(0, transient - recentTransient)
+        let transientStrength = min(1, transientRise / max(0.012, recentTransient * 0.85))
+        let kickAttack = settings.kickFocus && transientStrength >= 0.6
+        let onsetRatio = kickAttack ? min(settings.onsetRatio, 1.08) : settings.onsetRatio
+        let rising = low > recentBass * onsetRatio
+        recentTransient += 0.18 * (transient - recentTransient)
+        bassBed += 0.075 * (low - bassBed)
         let prominent = low > max(floor * settings.prominenceRatio, settings.noiseFloor)
         // Scale each hit against the strongest bass above the local baseline.
         let excess = max(0, low - floor)
         recentPeakExcess = max(excess, recentPeakExcess * Self.peakDecay)
         let strength = min(1, excess / max(recentPeakExcess, floor, 0.006))
+        let accentStrength = settings.kickFocus
+            ? strength * (0.30 + 0.70 * transientStrength)
+            : strength
+        let hitBrightness = settings.minimumHitStrength + (1 - settings.minimumHitStrength) * accentStrength
         floor += 0.035 * (max(low, 0.003) - floor)
         recentBass += 0.32 * (low - recentBass)
         ticksSinceHit = min(ticksSinceHit + 1, Self.minimumHitSpacing)
 
         if rising, prominent, ticksSinceHit >= Self.minimumHitSpacing {
-            accent = settings.minimumHitStrength + (1 - settings.minimumHitStrength) * strength
+            accent = hitBrightness
             ticksSinceHit = 0
             hits += 1
         } else if ticksSinceHit < Self.accentHold {
-            accent = max(accent, settings.minimumHitStrength + (1 - settings.minimumHitStrength) * strength)
+            accent = max(accent, hitBrightness)
         } else {
             accent *= settings.decay
         }
 
         // Ease into bass hits and let the light drift back to a steady glow.
         glow += (accent > glow ? settings.attack : settings.release) * (accent - glow)
-        let desired = Self.restingBrightness + Self.brightnessRange * glow
+        let bed = settings.bassGlowStrength * min(1, bassBed / max(0.018, recentPeakExcess))
+        let desired = Self.restingBrightness + Self.brightnessRange * (bed + (1 - bed) * glow)
         let step = 0.54 * (desired - smoothedBrightness)
         smoothedBrightness += max(-settings.maxFallPerTick, min(settings.maxRisePerTick, step))
         let target = UInt8(smoothedBrightness.rounded())
@@ -108,7 +123,7 @@ final class Pulse {
     }
 
     func consume(_ buffers: UnsafePointer<AudioBufferList>, framesPerUpdate: Int,
-                 bassCoefficient: Float, output: (UInt8, Float) -> Void) {
+                 bassCoefficient: Float, transientCoefficient: Float = 0, output: (UInt8, Float) -> Void) {
         for buffer in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: buffers)) {
             guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
             let channels = max(1, Int(buffer.mNumberChannels))
@@ -118,12 +133,21 @@ final class Pulse {
                 lowPass += bassCoefficient * (sample - lowPass)
                 bass += bassCoefficient * (lowPass - bass)
                 bassEnergy += bass * bass
+                if settings.kickFocus {
+                    transientLowPass += transientCoefficient * (sample - transientLowPass)
+                    let highPass = sample - transientLowPass
+                    transientSecondLowPass += transientCoefficient * (highPass - transientSecondLowPass)
+                    let transient = highPass - transientSecondLowPass
+                    transientEnergy += transient * transient
+                }
                 energy += sample * sample
                 samples += 1
                 guard samples >= framesPerUpdate else { continue }
                 let low = sqrt(bassEnergy / Float(samples))
                 let full = sqrt(energy / Float(samples))
-                if let (level, amount) = update(low: low, full: full) { output(level, amount) }
+                let transient = sqrt(transientEnergy / Float(samples))
+                if let (level, amount) = update(low: low, full: full, transient: transient) { output(level, amount) }
+                transientEnergy = 0
                 bassEnergy = 0
                 energy = 0
                 samples = 0
@@ -135,7 +159,7 @@ final class Pulse {
 func run(test: Bool) throws {
     let processes = try spotifyProcesses()
     guard !processes.isEmpty else { throw AudioError(operation: "Find Spotify audio. Start a song first", status: -1) }
-    guard let keyboard = openKeychron(settings.keyboardVendorID, settings.keyboardProductID) else { throw AudioError(operation: "Open Keychron Q1 over USB", status: -1) }
+    guard var keyboard = openConfiguredKeyboard() else { throw AudioError(operation: "Open Keychron Q1 over USB", status: -1) }
     let description = CATapDescription(stereoMixdownOfProcesses: processes)
     description.isPrivate = true
     description.muteBehavior = .unmuted
@@ -170,8 +194,20 @@ func run(test: Bool) throws {
     var palette = TrackPalette.read()
     var lastColor: Color?
     var currentLift: Float = 0
+    var sleeping = false
+    var currentBrightness = settings.restingBrightness
+    let power = KeyboardPower(queue: outputQueue, onSleep: {
+        sleeping = true
+        _ = brightness(keyboard, 0)
+    }, onWake: {
+        if let connected = openConfiguredKeyboard() { keyboard = connected }
+        sleeping = false
+        lastColor = nil
+        _ = brightness(keyboard, currentBrightness)
+    })
+    defer { withExtendedLifetime(power) {} }
     func renderColor() {
-        guard let color = palette?.color(at: currentLift), color != lastColor else { return }
+        guard !sleeping, let color = palette?.color(at: currentLift), color != lastColor else { return }
         if setColor(keyboard, color.hue, color.saturation) != 0 { lastColor = color }
     }
     let paletteTimer = DispatchSource.makeTimerSource(queue: outputQueue)
@@ -188,10 +224,13 @@ func run(test: Bool) throws {
 
     let frames = max(1, Int(format.mSampleRate / Double(Pulse.updatesPerSecond)))
     let coefficient = Float(1 - exp(-2 * .pi * settings.bassCutoffHz / format.mSampleRate))
+    let transientCoefficient = Float(1 - exp(-2 * .pi * 300 / format.mSampleRate))
     var io: AudioDeviceIOProcID?
     try require(AudioDeviceCreateIOProcIDWithBlock(&io, device, captureQueue) { _, input, _, _, _ in
-        pulse.consume(input, framesPerUpdate: frames, bassCoefficient: coefficient) { target, lift in
+        pulse.consume(input, framesPerUpdate: frames, bassCoefficient: coefficient, transientCoefficient: transientCoefficient) { target, lift in
             outputQueue.async {
+                guard !sleeping else { return }
+                currentBrightness = target
                 currentLift = lift
                 renderColor()
                 _ = brightness(keyboard, target)
@@ -220,6 +259,7 @@ func run(test: Bool) throws {
     captureQueue.sync {}
     paletteTimer.cancel()
     outputQueue.sync {
+        guard !sleeping else { return }
         if let resting = (TrackPalette.read() ?? palette)?.resting {
             _ = setColor(keyboard, resting.hue, resting.saturation)
         }

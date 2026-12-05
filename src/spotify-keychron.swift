@@ -168,6 +168,15 @@ enum ArtworkSync {
         }
         let keyboard = URL(fileURLWithPath: CommandLine.arguments[1])
         let once = CommandLine.arguments.contains("--once")
+        let power: KeyboardPower? = once ? nil : KeyboardPower(
+            queue: DispatchQueue(label: "keychron.power"),
+            onSleep: {
+                if let device = openConfiguredKeyboard() { _ = brightness(device, 0) }
+            },
+            onWake: {
+                if let device = openConfiguredKeyboard() { _ = brightness(device, settings.stopBrightness) }
+            })
+        defer { withExtendedLifetime(power) {} }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 10

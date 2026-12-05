@@ -2,6 +2,7 @@
   "artworkPollSeconds" : 4,
   "attack" : 0.64,
   "bassCutoffHz" : 130,
+  "bassGlowStrength" : 0,
   "colorSource" : "spotify",
   "decay" : 0.84,
   "fallbackColor" : {
@@ -12,6 +13,7 @@
   "hitSpacingMs" : 242,
   "keyboardProductID" : 263,
   "keyboardVendorID" : 13364,
+  "kickFocus" : false,
   "matchArtwork" : true,
   "maxFallPerTick" : 13,
   "maxRisePerTick" : 23,

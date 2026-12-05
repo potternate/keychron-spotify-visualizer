@@ -20,6 +20,8 @@ struct Settings: Codable {
     var peakBrightness: UInt8 = 248
     var stopBrightness: UInt8 = 255
     var bassCutoffHz = 130.0
+    var kickFocus = false
+    var bassGlowStrength: Float = 0
     var hitSpacingMs = 242.0
     var hitHoldMs = 61.0
     var onsetRatio: Float = 1.23
@@ -80,6 +82,7 @@ struct Settings: Codable {
         try check("neutralSaturationThreshold", neutralSaturationThreshold, 0...1)
         try check("artworkPollSeconds", artworkPollSeconds, 0.5...120)
         try check("bassCutoffHz", bassCutoffHz, 20...500)
+        try check("bassGlowStrength", bassGlowStrength, 0...1)
         try check("hitSpacingMs", hitSpacingMs, 30...2000)
         try check("hitHoldMs", hitHoldMs, 0...hitSpacingMs)
         try check("onsetRatio", onsetRatio, 1...5)
